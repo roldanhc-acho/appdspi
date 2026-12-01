@@ -1,9 +1,8 @@
 {
-  "version": "1.0.0",
-  "title": "DSPI v1.0.0 — Versión Inicial Estable",
+  "version": "1.0.1",
+  "title": "DSPI v1.0.1 — Corrección en Resumen Mensual",
   "highlights": [
-    "Seguridad reforzada: autenticación y roles en notificaciones push, endurecimiento de RLS en feriados y cabeceras de seguridad HTTP.",
-    "Cálculos y fechas corregidos: filtro exacto de ausencias, precisión numérica en banco de horas y reportes, y fechas seguras para zona horaria local (ART).",
-    "Exportación CSV segura, bloqueo de usuarios inactivos y soporte de versionado con rollback rápido."
+    "Se corrigió el bucle de recarga y parpadeo en la sección de Resumen Mensual.",
+    "Estabilidad mejorada en el contexto de feriados y cancelación segura de consultas al cambiar de mes."
   ]
 }

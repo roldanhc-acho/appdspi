@@ -243,13 +243,13 @@ export function HolidaysProvider({ children }: { children: React.ReactNode }) {
         }
     }
 
-    const isNonWorkingDay = (date: Date) => {
+    const isNonWorkingDay = useCallback((date: Date) => {
         return checkIsNonWorkingDay(date, holidays)
-    }
+    }, [holidays])
 
-    const countWorkingDays = (start: Date, end: Date) => {
+    const countWorkingDays = useCallback((start: Date, end: Date) => {
         return checkCountWorkingDays(start, end, holidays)
-    }
+    }, [holidays])
 
     return (
         <HolidaysContext.Provider

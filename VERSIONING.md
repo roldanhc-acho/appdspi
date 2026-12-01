@@ -50,4 +50,5 @@
 
 ## Historial de Versiones
 
+- **v1.0.1** — Corrección del bucle de recarga y parpadeo en `MonthlyReportPage` y memoización de helpers en `HolidaysContext`.
 - **v1.0.0** — Línea base inicial con sincronización de versión entre `package.json`, `public/version.json` y `AppUpdatePrompt`.

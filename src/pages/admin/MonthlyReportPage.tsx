@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { supabase } from "@/lib/supabase"
 import {
     format,
@@ -11,6 +11,7 @@ import {
 import { es } from "date-fns/locale"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Users, Download, Loader2 } from "lucide-react"
 import { useHolidays } from "@/contexts/HolidaysContext"
+import { isNonWorkingDay as checkIsNonWorkingDay } from "@/utils/holidays"
 import { downloadCsv } from "@/utils/csv"
 import { calculateMonthlyUserMetrics, roundHours } from "@/domain/hours"
 
@@ -25,134 +26,157 @@ type UserStats = {
 }
 
 export default function MonthlyReportPage() {
-    const { isNonWorkingDay, holidays } = useHolidays()
+    const { holidays } = useHolidays()
     const [currentDate, setCurrentDate] = useState(new Date())
     const [userStats, setUserStats] = useState<UserStats[]>([])
     const [loading, setLoading] = useState(true)
 
-    const monthStart = startOfMonth(currentDate)
-    const monthEnd = endOfMonth(currentDate)
-    const formattedMonth = format(monthStart, 'MMMM yyyy', { locale: es })
-    const currentMonthStr = format(monthStart, 'yyyy-MM')
+    const currentMonthStr = format(currentDate, 'yyyy-MM')
 
-    // Calculate working days in month
-    const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd })
-    const workingDays = daysInMonth.filter(d => !isNonWorkingDay(d)).length
-
-    const fetchData = useCallback(async () => {
-        setLoading(true)
-        try {
-            const monthStartStr = format(monthStart, 'yyyy-MM-dd')
-            const monthEndStr = format(monthEnd, 'yyyy-MM-dd')
-
-            // Fetch batched time_logs to avoid PostgREST 1000-row silent truncation
-            const fetchAllMonthTimeLogs = async () => {
-                const allLogs: Array<{ user_id: string; hours_worked: number }> = []
-                const batchSize = 1000
-                let from = 0
-                while (true) {
-                    const { data, error } = await supabase
-                        .from("time_logs")
-                        .select("user_id, hours_worked")
-                        .gte("date", monthStartStr)
-                        .lte("date", monthEndStr)
-                        .range(from, from + batchSize - 1)
-                    if (error) throw error
-                    if (!data || data.length === 0) break
-                    allLogs.push(...data)
-                    if (data.length < batchSize) break
-                    from += batchSize
-                }
-                return allLogs
-            }
-
-            const [profilesRes, timeLogs, absencesRes, hourBanksRes, productiveRes] = await Promise.all([
-                supabase.from("profiles").select("*").neq("is_active", false).order("full_name"),
-                fetchAllMonthTimeLogs(),
-                supabase
-                    .from("absences")
-                    .select("user_id, start_date, end_date, type, status, hours")
-                    .eq("status", "approved")
-                    .lte("start_date", monthEndStr)
-                    .gte("end_date", monthStartStr),
-                supabase.from("hour_bank").select("user_id, hours_saved, month").eq("month", currentMonthStr),
-                supabase.from("productive_hours").select("user_id, hours").eq("month", currentMonthStr)
-            ])
-
-            if (profilesRes.error) throw profilesRes.error
-            if (absencesRes.error) throw absencesRes.error
-            if (hourBanksRes.error) throw hourBanksRes.error
-            if (productiveRes.error) throw productiveRes.error
-
-            const profiles = profilesRes.data
-            const absences = absencesRes.data
-            const hourBanks = hourBanksRes.data
-            const productiveEntries = productiveRes.data
-
-            if (!profiles || profiles.length === 0) {
-                setUserStats([])
-                setLoading(false)
-                return
-            }
-
-            // Calculate stats for each user using Functional Core
-            const stats: UserStats[] = profiles.map(user => {
-                const userLogs = timeLogs.filter(l => l.user_id === user.id)
-                const hoursRegistered = userLogs.reduce((acc, l) => acc + (l.hours_worked || 0), 0)
-
-                const userDailyHours = user.daily_hours ?? 9
-                const userAbsences = (absences || []).filter(a => a.user_id === user.id)
-                let absenceHoursInWorkingDays = 0
-
-                userAbsences.forEach(absence => {
-                    const singleDayHours = absence.hours != null ? Number(absence.hours) : userDailyHours
-                    daysInMonth.forEach(day => {
-                        const dayStr = format(day, 'yyyy-MM-dd')
-                        if (dayStr >= absence.start_date && dayStr <= absence.end_date) {
-                            if (!isNonWorkingDay(day)) {
-                                absenceHoursInWorkingDays += singleDayHours
-                            }
-                        }
-                    })
-                })
-
-                const currentMonthBank = (hourBanks || []).find(b => b.user_id === user.id && b.month === currentMonthStr)
-                const bankHoursUsed = currentMonthBank?.hours_saved || 0
-                const manualProductiveHours = (productiveEntries || [])
-                    .filter(p => p.user_id === user.id)
-                    .reduce((acc, p) => acc + (p.hours || 0), 0)
-
-                const metrics = calculateMonthlyUserMetrics({
-                    dailyHours: userDailyHours,
-                    workingDaysCount: workingDays,
-                    hoursRegistered,
-                    absenceHoursInWorkingDays,
-                    bankHoursUsed,
-                    manualProductiveHours,
-                })
-
-                return {
-                    userId: user.id,
-                    fullName: user.full_name || 'Sin nombre',
-                    avatarUrl: user.avatar_url,
-                    hoursRegistered: metrics.hoursRegistered,
-                    absenceHours: metrics.absenceHours,
-                    productivityHours: metrics.productivityHours,
-                    bankHours: metrics.bankHoursUsed
-                }
-            })
-
-            stats.sort((a, b) => a.fullName.localeCompare(b.fullName))
-            setUserStats(stats)
-        } catch (error) {
-            console.error("[MonthlyReport] Error:", error)
+    const { monthStart, monthEnd, formattedMonth, daysInMonth, workingDays } = useMemo(() => {
+        const start = startOfMonth(currentDate)
+        const end = endOfMonth(currentDate)
+        const days = eachDayOfInterval({ start, end })
+        const working = days.filter(d => !checkIsNonWorkingDay(d, holidays)).length
+        return {
+            monthStart: start,
+            monthEnd: end,
+            formattedMonth: format(start, 'MMMM yyyy', { locale: es }),
+            daysInMonth: days,
+            workingDays: working,
         }
-        setLoading(false)
-    }, [currentMonthStr, daysInMonth, isNonWorkingDay, monthEnd, monthStart, workingDays])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentMonthStr, holidays])
 
     useEffect(() => {
+        let cancelled = false
+
+        const fetchData = async () => {
+            setLoading(true)
+            try {
+                const monthStartStr = format(monthStart, 'yyyy-MM-dd')
+                const monthEndStr = format(monthEnd, 'yyyy-MM-dd')
+
+                // Fetch batched time_logs to avoid PostgREST 1000-row silent truncation
+                const fetchAllMonthTimeLogs = async () => {
+                    const allLogs: Array<{ user_id: string; hours_worked: number }> = []
+                    const batchSize = 1000
+                    let from = 0
+                    while (true) {
+                        const { data, error } = await supabase
+                            .from("time_logs")
+                            .select("user_id, hours_worked")
+                            .gte("date", monthStartStr)
+                            .lte("date", monthEndStr)
+                            .range(from, from + batchSize - 1)
+                        if (error) throw error
+                        if (!data || data.length === 0) break
+                        allLogs.push(...data)
+                        if (data.length < batchSize) break
+                        from += batchSize
+                    }
+                    return allLogs
+                }
+
+                const [profilesRes, timeLogs, absencesRes, hourBanksRes, productiveRes] = await Promise.all([
+                    supabase.from("profiles").select("*").neq("is_active", false).order("full_name"),
+                    fetchAllMonthTimeLogs(),
+                    supabase
+                        .from("absences")
+                        .select("user_id, start_date, end_date, type, status, hours")
+                        .eq("status", "approved")
+                        .lte("start_date", monthEndStr)
+                        .gte("end_date", monthStartStr),
+                    supabase.from("hour_bank").select("user_id, hours_saved, month").eq("month", currentMonthStr),
+                    supabase.from("productive_hours").select("user_id, hours").eq("month", currentMonthStr)
+                ])
+
+                if (cancelled) return
+
+                if (profilesRes.error) throw profilesRes.error
+                if (absencesRes.error) throw absencesRes.error
+                if (hourBanksRes.error) throw hourBanksRes.error
+                if (productiveRes.error) throw productiveRes.error
+
+                const profiles = profilesRes.data
+                const absences = absencesRes.data
+                const hourBanks = hourBanksRes.data
+                const productiveEntries = productiveRes.data
+
+                if (!profiles || profiles.length === 0) {
+                    setUserStats([])
+                    setLoading(false)
+                    return
+                }
+
+                // Calculate stats for each user using Functional Core
+                const stats: UserStats[] = profiles.map(user => {
+                    const userLogs = timeLogs.filter(l => l.user_id === user.id)
+                    const hoursRegistered = userLogs.reduce((acc, l) => acc + (l.hours_worked || 0), 0)
+
+                    const userDailyHours = user.daily_hours ?? 9
+                    const userAbsences = (absences || []).filter(a => a.user_id === user.id)
+                    let absenceHoursInWorkingDays = 0
+
+                    userAbsences.forEach(absence => {
+                        const singleDayHours = absence.hours != null ? Number(absence.hours) : userDailyHours
+                        daysInMonth.forEach(day => {
+                            const dayStr = format(day, 'yyyy-MM-dd')
+                            if (dayStr >= absence.start_date && dayStr <= absence.end_date) {
+                                if (!checkIsNonWorkingDay(day, holidays)) {
+                                    absenceHoursInWorkingDays += singleDayHours
+                                }
+                            }
+                        })
+                    })
+
+                    const currentMonthBank = (hourBanks || []).find(b => b.user_id === user.id && b.month === currentMonthStr)
+                    const bankHoursUsed = currentMonthBank?.hours_saved || 0
+                    const manualProductiveHours = (productiveEntries || [])
+                        .filter(p => p.user_id === user.id)
+                        .reduce((acc, p) => acc + (p.hours || 0), 0)
+
+                    const metrics = calculateMonthlyUserMetrics({
+                        dailyHours: userDailyHours,
+                        workingDaysCount: workingDays,
+                        hoursRegistered,
+                        absenceHoursInWorkingDays,
+                        bankHoursUsed,
+                        manualProductiveHours,
+                    })
+
+                    return {
+                        userId: user.id,
+                        fullName: user.full_name || 'Sin nombre',
+                        avatarUrl: user.avatar_url,
+                        hoursRegistered: metrics.hoursRegistered,
+                        absenceHours: metrics.absenceHours,
+                        productivityHours: metrics.productivityHours,
+                        bankHours: metrics.bankHoursUsed
+                    }
+                })
+
+                stats.sort((a, b) => a.fullName.localeCompare(b.fullName))
+                if (!cancelled) {
+                    setUserStats(stats)
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    console.error("[MonthlyReport] Error:", error)
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            }
+        }
+
         fetchData()
-    }, [fetchData, holidays])
+
+        return () => {
+            cancelled = true
+        }
+    }, [currentMonthStr, daysInMonth, holidays, monthEnd, monthStart, workingDays])
 
     const handlePreviousMonth = () => setCurrentDate(subMonths(currentDate, 1))
     const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1))
