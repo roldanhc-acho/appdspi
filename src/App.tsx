@@ -35,9 +35,9 @@ function ProtectedRoute({ children, adminOnly = false }: { children: React.React
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
         <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 text-center space-y-4">
-          <h1 className="text-xl font-bold">Cuenta desactivada</h1>
+          <h1 className="text-xl font-bold">Cuenta inactiva o pendiente de alta</h1>
           <p className="text-sm text-slate-400">
-            Tu usuario se encuentra inactivo. Contactá a un administrador si necesitás recuperar el acceso.
+            Tu usuario se encuentra pendiente de habilitación o desactivado. Un administrador debe configurar y activar tu cuenta para que puedas ingresar.
           </p>
           <button
             type="button"

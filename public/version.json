@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "title": "DSPI v1.0.1 — Corrección en Resumen Mensual",
+  "version": "1.0.2",
+  "title": "DSPI v1.0.2 — Registro y Recuperación de Cuenta",
   "highlights": [
-    "Se corrigió el bucle de recarga y parpadeo en la sección de Resumen Mensual.",
-    "Estabilidad mejorada en el contexto de feriados y cancelación segura de consultas al cambiar de mes."
+    "Nuevo registro de usuarios en la pantalla de inicio con alta pendiente de aprobación y configuración administrativa.",
+    "Nueva opción de recuperación de contraseña por correo y cambio directo de contraseña."
   ]
 }
