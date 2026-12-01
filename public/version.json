@@ -1,8 +1,8 @@
 {
-  "version": "1.0.2",
-  "title": "DSPI v1.0.2 — Registro y Recuperación de Cuenta",
+  "version": "1.0.3",
+  "title": "DSPI v1.0.3 — Comprobantes Privados en RRHH",
   "highlights": [
-    "Nuevo registro de usuarios en la pantalla de inicio con alta pendiente de aprobación y configuración administrativa.",
-    "Nueva opción de recuperación de contraseña por correo y cambio directo de contraseña."
+    "Se habilitó la carga de certificados y comprobantes en RRHH mediante almacenamiento privado.",
+    "Acceso seguro con enlaces temporales válidos únicamente para el empleado dueño y administradores."
   ]
 }

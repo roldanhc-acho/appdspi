@@ -143,7 +143,7 @@ export default function AbsencePage() {
 
                 const { data: uploadData, error: uploadError } = await supabase.storage
                     .from("absences")
-                    .upload(filePath, selectedFile, { upsert: true })
+                    .upload(filePath, selectedFile, { upsert: false })
 
                 if (uploadError) {
                     console.error("Storage upload error:", uploadError)
@@ -152,8 +152,7 @@ export default function AbsencePage() {
                     return
                 }
 
-                const { data: publicUrlData } = supabase.storage.from("absences").getPublicUrl(uploadData.path)
-                uploadedAttachmentUrl = publicUrlData.publicUrl
+                uploadedAttachmentUrl = uploadData.path
             }
 
             const { error } = await supabase.from("absences").insert([{
@@ -238,6 +237,28 @@ export default function AbsencePage() {
         }
     }
 
+    const handleOpenAttachment = async (attachmentRef: string) => {
+        try {
+            if (/^https?:\/\//i.test(attachmentRef)) {
+                window.open(attachmentRef, "_blank", "noopener,noreferrer")
+                return
+            }
+
+            const { data, error } = await supabase.storage
+                .from("absences")
+                .createSignedUrl(attachmentRef, 300)
+
+            if (error || !data?.signedUrl) {
+                throw error || new Error("No se pudo generar el enlace temporal")
+            }
+
+            window.open(data.signedUrl, "_blank", "noopener,noreferrer")
+        } catch (error) {
+            console.error("Error opening attachment:", error)
+            alert("No se pudo abrir el comprobante adjunto.")
+        }
+    }
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'approved': return 'bg-green-100 text-green-700'
@@ -296,22 +317,21 @@ export default function AbsencePage() {
                                     {absence.reason || "-"}
                                 </td>
                                 <td className="px-4 py-3">
-                                    {absence.attachment_url && /^https?:\/\//i.test(absence.attachment_url) ? (
-                                        <a
-                                            href={absence.attachment_url}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                                    {absence.attachment_url && (/^https?:\/\//i.test(absence.attachment_url) || absence.attachment_url.startsWith("certificates/")) ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenAttachment(absence.attachment_url!)}
                                             className="inline-flex items-center gap-1.5 rounded bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
                                             title="Ver certificado o comprobante"
                                         >
-                                            {absence.attachment_url.includes(".pdf") || absence.attachment_url.startsWith("data:application/pdf") ? (
+                                            {absence.attachment_url.toLowerCase().includes(".pdf") || absence.attachment_url.startsWith("data:application/pdf") ? (
                                                 <FileText className="h-3.5 w-3.5 text-red-500" />
                                             ) : (
                                                 <Paperclip className="h-3.5 w-3.5" />
                                             )}
                                             <span>Ver archivo</span>
                                             <ExternalLink className="h-3 w-3" />
-                                        </a>
+                                        </button>
                                     ) : (
                                         <span className="text-xs text-slate-400">-</span>
                                     )}
