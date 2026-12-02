@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext"
 import { ThemeProvider } from "@/contexts/ThemeContext"
 import { HolidaysProvider } from "@/contexts/HolidaysContext"
 import Login from "@/pages/Login"
+import AuthConfirmPage from "@/pages/AuthConfirmPage"
 import { MainLayout } from "@/components/layout/MainLayout"
 import ClientsPage from "@/pages/admin/ClientsPage"
 import ProjectsPage from "@/pages/ProjectsPage"
@@ -66,6 +67,7 @@ function App() {
           <HolidaysProvider>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/auth/confirm" element={<AuthConfirmPage />} />
 
               <Route
                 path="/"

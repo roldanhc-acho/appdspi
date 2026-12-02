@@ -50,6 +50,7 @@
 
 ## Historial de Versiones
 
+- **v1.0.4** — Ruta `/auth/confirm` (`verifyOtp`) para enlaces de confirmación y recuperación sin dominio `supabase.co`.
 - **v1.0.3** — Bucket privado `absences` en Supabase Storage con políticas RLS y enlaces firmados temporales en `AbsencePage`.
 - **v1.0.2** — Registro de nuevos usuarios con alta pendiente de aprobación administrativa (`is_active = false`), recuperación y cambio de contraseña en `Login`.
 - **v1.0.1** — Corrección del bucle de recarga y parpadeo en `MonthlyReportPage` y memoización de helpers en `HolidaysContext`.

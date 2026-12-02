@@ -17,7 +17,14 @@ export default function Login() {
     const [password, setPassword] = useState("")
     const [confirmPassword, setConfirmPassword] = useState("")
     const [loading, setLoading] = useState(false)
-    const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+    const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(() =>
+        searchParams.get("confirmed") === "1"
+            ? {
+                type: "success",
+                text: "¡Correo confirmado con éxito! Si un administrador ya habilitó tu cuenta, podés iniciar sesión.",
+            }
+            : null
+    )
     const { session } = useAuth()
     const navigate = useNavigate()
 
